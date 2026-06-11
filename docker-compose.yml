@@ -1,0 +1,31 @@
+services:
+  vcenter-mcp:
+    build:
+      context: .
+      args:
+        # apigw 封閉內網,build 需經內部 proxy 抓 PyPI(執行階段不需要)。
+        # proxy 位址不寫死,從環境/.env 帶入;封閉環境部署前先 export 或寫進 .env:
+        #   BUILD_HTTP_PROXY=http://<proxy-host>:<port>
+        HTTP_PROXY: ${BUILD_HTTP_PROXY:-}
+        HTTPS_PROXY: ${BUILD_HTTPS_PROXY:-}
+        NO_PROXY: ${BUILD_NO_PROXY:-localhost,127.0.0.1}
+    image: vcenter-mcp:latest
+    container_name: vcenter-mcp
+    restart: unless-stopped
+    # 不對外開 port;只在內部網路供 nginx 代理存取
+    expose:
+      - "8000"
+    env_file: .env
+    networks:
+      - proxy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  # 沿用 nginx (vcenter-proxy) 既有網路,nginx 才能用容器名連到本服務
+  proxy:
+    external: true
+    name: vcenter-proxy_default
